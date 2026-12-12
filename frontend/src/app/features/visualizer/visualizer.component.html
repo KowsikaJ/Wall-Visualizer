@@ -1,0 +1,295 @@
+<div class="atelier-workspace" (mousemove)="onStageMouseMove($event)" (mouseup)="stopSplitDrag()">
+  <!-- Left Architectural Paint Desk -->
+  <aside class="atelier-sidebar">
+    <!-- Physical Fan-Deck Sample Card (Solid or Dual-Tone Preview) -->
+    <div class="sample-deck-card">
+      <div class="swatch-strip" style="display:flex">
+        <div [style.backgroundColor]="wallConfig.hex" style="flex:1;height:100%;position:relative">
+          <div class="sheen-overlay" [ngClass]="'sheen-' + wallConfig.finish.toLowerCase()"></div>
+        </div>
+        <div *ngIf="wallConfig.dualToneEnabled"
+             [style.backgroundColor]="wallConfig.secondaryHex"
+             style="flex:1;height:100%;position:relative;border-left:1px solid rgba(255,255,255,0.35)">
+          <div class="sheen-overlay" [ngClass]="'sheen-' + wallConfig.finish.toLowerCase()"></div>
+        </div>
+        <span class="lrv-badge">LRV {{ activeColorMeta.lrv }}</span>
+      </div>
+      <div class="sample-meta">
+        <div class="sample-top">
+          <span class="brand-tag">{{ wallConfig.dualToneEnabled ? 'DUAL-TONE COMBINATION' : 'ARCHITECTURAL COLLECTION' }}</span>
+          <span class="finish-pill">{{ wallConfig.finish }}</span>
+        </div>
+        <h4>{{ activeColorMeta.name }}</h4>
+        <p *ngIf="!wallConfig.dualToneEnabled">{{ activeColorMeta.code }} &bull; {{ wallConfig.hex | uppercase }}</p>
+        <p *ngIf="wallConfig.dualToneEnabled">
+          Primary: {{ wallConfig.hex | uppercase }} &bull; Accent: {{ wallConfig.secondaryHex | uppercase }}
+        </p>
+      </div>
+    </div>
+
+    <!-- 1. Wall Masking Tools -->
+    <div class="desk-panel">
+      <div class="panel-heading">
+        <span class="step-num">01</span>
+        <h3>Surface Selection</h3>
+        <button type="button" class="reset-btn" (click)="clearWall()">Clear Mask</button>
+      </div>
+
+      <div class="segmented-tools">
+        <button type="button" [class.active]="toolMode === 'wand'" (click)="toolMode = 'wand'">
+          Magic Wand
+        </button>
+        <button type="button" [class.active]="toolMode === 'brush'" (click)="toolMode = 'brush'">
+          Precision Brush
+        </button>
+        <button type="button" [class.active]="toolMode === 'eraser'" (click)="toolMode = 'eraser'">
+          Eraser
+        </button>
+      </div>
+
+      <div class="control-row" *ngIf="toolMode === 'wand'">
+        <div class="row-labels">
+          <span>Edge Detection Tolerance</span>
+          <strong>{{ wandTolerance }}%</strong>
+        </div>
+        <input type="range" min="10" max="65" [(ngModel)]="wandTolerance" />
+      </div>
+
+      <div class="control-row" *ngIf="toolMode === 'brush' || toolMode === 'eraser'">
+        <div class="row-labels">
+          <span>Brush Diameter</span>
+          <strong>{{ brushSize }} px</strong>
+        </div>
+        <input type="range" min="6" max="80" [(ngModel)]="brushSize" />
+      </div>
+    </div>
+
+    <!-- 2. Paint Swatches & Optional Dual-Tone Mode -->
+    <div class="desk-panel">
+      <div class="panel-heading">
+        <span class="step-num">02</span>
+        <h3>Pigment Swatches</h3>
+        <label class="custom-tint-btn">
+          <span>Custom Tint</span>
+          <input type="color" [value]="activeEditingHex" (input)="selectColor($any($event.target).value)" />
+        </label>
+      </div>
+
+      <!-- Solid vs Dual-Tone Mode Switch -->
+      <div class="segmented-tools" style="grid-template-columns:1fr 1fr;margin-bottom:0.65rem">
+        <button type="button" [class.active]="!wallConfig.dualToneEnabled" (click)="toggleDualTone(false)">
+          Solid Color
+        </button>
+        <button type="button" [class.active]="wallConfig.dualToneEnabled" (click)="toggleDualTone(true)">
+          Dual-Tone Wall
+        </button>
+      </div>
+
+      <!-- Dual-Tone Controls (when enabled) -->
+      <div *ngIf="wallConfig.dualToneEnabled"
+           style="background:#f5f5f4;border:1px solid #e7e5e4;border-radius:9px;padding:0.65rem;margin-bottom:0.75rem">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;margin-bottom:0.55rem">
+          <button type="button"
+                  (click)="wallConfig.activeToneSlot = 'primary'"
+                  [style.border]="wallConfig.activeToneSlot === 'primary' ? '2px solid #1c1917' : '1px solid #d6d3d1'"
+                  style="display:flex;align-items:center;gap:0.4rem;background:#fff;padding:0.35rem 0.5rem;border-radius:7px;cursor:pointer;font-size:0.74rem;font-weight:700">
+            <span [style.backgroundColor]="wallConfig.hex" style="width:16px;height:16px;border-radius:4px;border:1px solid #cbd5e1;flex-shrink:0"></span>
+            <span>{{ wallConfig.dualToneDirection === 'horizontal' ? 'Upper Wall' : 'Left Wall' }}</span>
+          </button>
+
+          <button type="button"
+                  (click)="wallConfig.activeToneSlot = 'secondary'"
+                  [style.border]="wallConfig.activeToneSlot === 'secondary' ? '2px solid #1c1917' : '1px solid #d6d3d1'"
+                  style="display:flex;align-items:center;gap:0.4rem;background:#fff;padding:0.35rem 0.5rem;border-radius:7px;cursor:pointer;font-size:0.74rem;font-weight:700">
+            <span [style.backgroundColor]="wallConfig.secondaryHex" style="width:16px;height:16px;border-radius:4px;border:1px solid #cbd5e1;flex-shrink:0"></span>
+            <span>{{ wallConfig.dualToneDirection === 'horizontal' ? 'Lower Wall' : 'Right Wall' }}</span>
+          </button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.45rem;font-size:0.73rem">
+          <span style="color:#57534e;font-weight:600">Split Style:</span>
+          <div style="display:flex;gap:0.3rem">
+            <button type="button"
+                    (click)="wallConfig.dualToneDirection = 'horizontal'; renderCanvas()"
+                    [style.background]="wallConfig.dualToneDirection === 'horizontal' ? '#1c1917' : '#fff'"
+                    [style.color]="wallConfig.dualToneDirection === 'horizontal' ? '#fff' : '#44403c'"
+                    style="border:1px solid #d6d3d1;border-radius:6px;padding:0.2rem 0.5rem;font-size:0.7rem;font-weight:600;cursor:pointer">
+              Top / Bottom
+            </button>
+            <button type="button"
+                    (click)="wallConfig.dualToneDirection = 'vertical'; renderCanvas()"
+                    [style.background]="wallConfig.dualToneDirection === 'vertical' ? '#1c1917' : '#fff'"
+                    [style.color]="wallConfig.dualToneDirection === 'vertical' ? '#fff' : '#44403c'"
+                    style="border:1px solid #d6d3d1;border-radius:6px;padding:0.2rem 0.5rem;font-size:0.7rem;font-weight:600;cursor:pointer">
+              Left / Right
+            </button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="row-labels">
+            <span>Dual-Tone Split Position</span>
+            <strong>{{ wallConfig.dualToneSplit }}%</strong>
+          </div>
+          <input type="range" min="20" max="80" [(ngModel)]="wallConfig.dualToneSplit" (input)="renderCanvas()" />
+        </div>
+      </div>
+
+      <div class="family-pills">
+        <button
+          type="button"
+          *ngFor="let cat of categories"
+          [class.active]="activeCategory === cat"
+          (click)="activeCategory = cat">
+          {{ cat }}
+        </button>
+      </div>
+
+      <div class="fandeck-grid">
+        <button
+          type="button"
+          *ngFor="let c of filteredPalette"
+          class="fandeck-chip"
+          [class.selected]="activeEditingHex.toLowerCase() === c.hex.toLowerCase()"
+          (click)="selectColor(c.hex)">
+          <div class="paper-pigment" [style.backgroundColor]="c.hex">
+            <span class="active-pin" *ngIf="activeEditingHex.toLowerCase() === c.hex.toLowerCase()">&#10003;</span>
+          </div>
+          <div class="paper-label">
+            <strong>{{ c.name }}</strong>
+            <span>{{ c.code }} &middot; LRV {{ c.lrv }}</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. Realistic Sheen & Texture Cards -->
+    <div class="desk-panel">
+      <div class="panel-heading">
+        <span class="step-num">03</span>
+        <h3>Finish &amp; Surface Sheen</h3>
+      </div>
+
+      <div class="sheen-cards">
+        <button
+          type="button"
+          *ngFor="let f of finishes"
+          class="sheen-option"
+          [class.selected]="wallConfig.finish === f.name"
+          (click)="selectFinish(f.name)">
+          <div class="sheen-sample" [ngClass]="f.surfaceClass" [style.backgroundColor]="wallConfig.hex"></div>
+          <div class="sheen-copy">
+            <div class="sheen-head">
+              <strong>{{ f.name }}</strong>
+              <span>{{ f.sheen }}</span>
+            </div>
+            <small>{{ f.bestFor }}</small>
+          </div>
+        </button>
+      </div>
+
+      <div class="control-row" style="margin-top: 0.85rem;">
+        <div class="row-labels">
+          <span>Coat Saturation</span>
+          <strong>{{ (wallConfig.opacity * 100) | number:'1.0-0' }}%</strong>
+        </div>
+        <input type="range" min="0.35" max="1" step="0.02"
+               [(ngModel)]="wallConfig.opacity"
+               (input)="renderCanvas()" />
+      </div>
+    </div>
+
+    <!-- 4. Project Actions -->
+    <div class="desk-panel export-panel">
+      <input type="text" class="room-name-field" [(ngModel)]="projectName" placeholder="Project Title (e.g. Living Room)" />
+      <div class="cta-pair">
+        <button type="button" class="btn-primary-dark" (click)="saveDesign(false)">
+          {{ editingProjectId ? 'Update Design' : 'Save to Studio' }}
+        </button>
+        <button type="button" class="btn-secondary-light" (click)="downloadImage()">Download HD</button>
+      </div>
+      <button *ngIf="editingProjectId"
+              type="button"
+              (click)="saveDesign(true)"
+              style="width:100%;margin-top:0.45rem;padding:0.45rem;border-radius:7px;border:1px solid #d6d3d1;background:#f5f5f4;color:#44403c;font-size:0.75rem;font-weight:600;cursor:pointer">
+        + Save as New Copy
+      </button>
+    </div>
+  </aside>
+
+  <!-- Right Calibrated Viewport -->
+  <main class="atelier-viewport">
+    <!-- Top Floating Studio Controls -->
+    <div class="viewport-hud">
+      <div class="status-banner">
+        <span class="indicator-dot"></span>
+        <span>{{ statusMessage }}</span>
+      </div>
+
+      <!-- Prominent Before / After Split Controls -->
+      <div class="lighting-switcher" style="gap:0.45rem;padding:0.3rem 0.65rem">
+        <span style="color:#fafaf9;font-size:0.74rem;font-weight:700">Before / After:</span>
+        <input type="range"
+               min="0"
+               max="100"
+               [(ngModel)]="splitPercentage"
+               (input)="renderCanvas()"
+               style="width:95px;accent-color:#38bdf8;cursor:pointer" />
+        <button type="button"
+                [class.active]="splitPercentage === 50"
+                (click)="setSplitPreset(50)">
+          50/50
+        </button>
+        <button type="button"
+                [class.active]="splitPercentage === 100"
+                (click)="setSplitPreset(100)">
+          Full Paint
+        </button>
+      </div>
+
+      <!-- Ambient Lighting Simulator -->
+      <div class="lighting-switcher" title="Simulate how paint looks under different room lighting">
+        <button type="button" [class.active]="lightingMode === 'daylight'" (click)="setLighting('daylight')">
+          &#9728; Daylight
+        </button>
+        <button type="button" [class.active]="lightingMode === 'warm'" (click)="setLighting('warm')">
+          &#9788; Warm Bulb
+        </button>
+        <button type="button" [class.active]="lightingMode === 'evening'" (click)="setLighting('evening')">
+          &#9790; Evening
+        </button>
+      </div>
+    </div>
+
+    <!-- Framed Canvas with Interactive Before/After Curtain -->
+    <div class="canvas-stage-wrapper">
+      <div class="canvas-inner">
+        <canvas #roomCanvas
+                (mousedown)="onCanvasMouseDown($event)"
+                (mousemove)="onCanvasMouseMove($event)"
+                (mouseup)="onCanvasMouseUp()"
+                (mouseleave)="onCanvasMouseLeave()">
+        </canvas>
+
+        <!-- Interactive Draggable Comparison Divider -->
+        <div class="split-curtain-line"
+             *ngIf="imageLoaded"
+             [style.left.%]="splitPercentage"
+             (mousedown)="startSplitDrag($event)">
+          <div class="curtain-handle" title="Drag left/right to compare Original vs Painted">
+            <span>&#9664; &#9654;</span>
+          </div>
+          <span class="curtain-badge badge-left" *ngIf="splitPercentage > 12">PAINTED</span>
+          <span class="curtain-badge badge-right" *ngIf="splitPercentage < 88">ORIGINAL</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="viewport-footer">
+      <span>
+        Drag the center <strong>&#9664; &#9654;</strong> handle or use the top <strong>Before / After</strong> slider to compare &bull;
+        Lighting: <strong>{{ lightingMode | titlecase }}</strong>
+      </span>
+    </div>
+  </main>
+</div>
