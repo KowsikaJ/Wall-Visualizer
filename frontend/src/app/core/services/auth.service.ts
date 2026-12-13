@@ -1,46 +1,66 @@
-import { Inject, Injectable, PLATFORM_ID } from '@angular/core';
+import { Injectable, Inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { BehaviorSubject, Observable, tap } from 'rxjs';
+import { Router } from '@angular/router';
+import { environment } from '../../../environments/environment';
+
+export interface User {
+  _id: string;
+  name: string;
+  email: string;
+}
 
 export interface AuthResponse {
   token: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-  };
+  user: User;
 }
 
-@Injectable({ providedIn: 'root' })
+@Injectable({
+  providedIn: 'root'
+})
 export class AuthService {
-  private apiUrl = 'http://localhost:5000/api/auth';
+  private apiUrl = `${environment.apiUrl}/api/auth`;
   private isBrowser: boolean;
+  private currentUserSubject = new BehaviorSubject<User | null>(null);
+  public currentUser$ = this.currentUserSubject.asObservable();
 
   constructor(
     private http: HttpClient,
+    private router: Router,
     @Inject(PLATFORM_ID) platformId: Object
   ) {
     this.isBrowser = isPlatformBrowser(platformId);
+    if (this.isBrowser) {
+      const savedUser = localStorage.getItem('user');
+      if (savedUser) {
+        try {
+          this.currentUserSubject.next(JSON.parse(savedUser));
+        } catch {
+          localStorage.removeItem('user');
+        }
+      }
+    }
   }
 
-  register(payload: { name: string; email: string; password: string }): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, payload).pipe(
-      tap((res) => this.saveSession(res))
+  register(userData: { name: string; email: string; password: string }): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, userData).pipe(
+      tap((res) => this.handleAuthSuccess(res))
     );
   }
 
-  login(payload: { email: string; password: string }): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, payload).pipe(
-      tap((res) => this.saveSession(res))
+  login(credentials: { email: string; password: string }): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/login`, credentials).pipe(
+      tap((res) => this.handleAuthSuccess(res))
     );
   }
 
-  private saveSession(res: AuthResponse): void {
-    if (!this.isBrowser) return;
-    localStorage.setItem('token', res.token);
-    localStorage.setItem('user', JSON.stringify(res.user));
+  private handleAuthSuccess(res: AuthResponse): void {
+    if (this.isBrowser && res.token) {
+      localStorage.setItem('token', res.token);
+      localStorage.setItem('user', JSON.stringify(res.user));
+    }
+    this.currentUserSubject.next(res.user);
   }
 
   getToken(): string | null {
@@ -48,24 +68,16 @@ export class AuthService {
     return localStorage.getItem('token');
   }
 
-  getUser(): { id: string; name: string; email: string; role: string } | null {
-    if (!this.isBrowser) return null;
-    const raw = localStorage.getItem('user');
-    if (!raw) return null;
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-
   isLoggedIn(): boolean {
-    return Boolean(this.getToken());
+    return !!this.getToken();
   }
 
   logout(): void {
-    if (!this.isBrowser) return;
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    if (this.isBrowser) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    }
+    this.currentUserSubject.next(null);
+    this.router.navigate(['/login']);
   }
 }
