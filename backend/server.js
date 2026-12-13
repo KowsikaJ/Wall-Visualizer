@@ -16,29 +16,37 @@ if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
-// CORS configuration supporting both local Angular dev server and deployed frontend
+// CORS configuration supporting local dev, Vercel production, and CLIENT_URL env var
 const allowedOrigins = [
   'http://localhost:4200',
-  process.env.CLIENT_URL
+  'https://wall-visualizer.vercel.app',
+  process.env.CLIENT_URL?.replace(/\/$/, '')
 ].filter(Boolean);
 
-app.use(cors({
+const corsOptions = {
   origin: (origin, callback) => {
     // Allow requests with no origin (e.g., mobile apps, Postman, server-to-server)
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {
       return callback(null, true);
     }
     return callback(new Error(`CORS policy blocked origin: ${origin}`));
   },
   credentials: true
-}));
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 // Increase body size limit to accept serialized maskBase64 and preview thumbnails
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// Serve uploaded room photos statically
-app.use('/uploads', express.static(uploadsDir));
+// Serve uploaded room photos statically with CORS headers so HTML5 Canvas can read pixels
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  next();
+}, express.static(uploadsDir));
 
 // Health check endpoint (useful for Render deploy checks)
 app.get('/', (req, res) => {
