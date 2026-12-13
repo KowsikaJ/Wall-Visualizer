@@ -41,9 +41,9 @@ export class ProjectService {
 
   constructor(private http: HttpClient) {}
 
-  uploadRoomImage(file: File): Observable<{ imageUrl: string }> {
+ uploadRoomImage(file: File): Observable<{ imageUrl: string }> {
     const formData = new FormData();
-    formData.append('image', file);
+    formData.append('roomImage', file);
     return this.http.post<{ imageUrl: string }>(`${this.apiUrl}/upload`, formData);
   }
 

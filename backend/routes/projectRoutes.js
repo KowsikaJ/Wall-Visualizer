@@ -8,15 +8,25 @@ const upload = require('../middleware/uploadMiddleware');
  * @typedef {express.Request & { user?: { id: string, role?: string }, file?: Express.Multer.File }} AuthRequest
  */
 
-// POST /api/projects/upload - Upload room photo
-router.post('/upload', protect, upload.single('roomImage'), /** @param {AuthRequest} req @param {express.Response} res */ (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ message: 'No room image file uploaded' });
+// POST /api/projects/upload - Upload room photo (accepts 'roomImage' or 'image')
+router.post(
+  '/upload',
+  protect,
+  upload.fields([
+    { name: 'roomImage', maxCount: 1 },
+    { name: 'image', maxCount: 1 }
+  ]),
+  /** @param {AuthRequest} req @param {express.Response} res */
+  (req, res) => {
+    const file = req.files?.roomImage?.[0] || req.files?.image?.[0];
+    if (!file) {
+      return res.status(400).json({ message: 'No room image file uploaded' });
+    }
+    return res.status(201).json({
+      imageUrl: `/uploads/${file.filename}`
+    });
   }
-  return res.status(201).json({
-    imageUrl: `/uploads/${req.file.filename}`
-  });
-});
+);
 
 // POST /api/projects - Create new saved room design
 router.post('/', protect, /** @param {AuthRequest} req @param {express.Response} res */ async (req, res) => {
