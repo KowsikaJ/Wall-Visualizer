@@ -5,12 +5,12 @@ import { AuthService } from '../services/auth.service';
 
 export const authGuard: CanActivateFn = () => {
   const platformId = inject(PLATFORM_ID);
+  if (!isPlatformBrowser(platformId)) {
+    return true; // Let browser hydrate and verify localStorage token
+  }
+
   const authService = inject(AuthService);
   const router = inject(Router);
-
-  if (!isPlatformBrowser(platformId)) {
-    return true;
-  }
 
   if (authService.isLoggedIn()) {
     return true;

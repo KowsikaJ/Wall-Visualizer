@@ -15,7 +15,7 @@ import { environment } from '../../../environments/environment';
           <h1>Saved Room Makeovers</h1>
           <p class="subtitle">Reopen any saved project in the studio to adjust colors, finishes, or wall masks.</p>
         </div>
-        <a routerLink="/visualizer" class="btn-primary">+ New Room Makeover</a>
+        <a routerLink="/upload" class="btn-primary">+ New Room Makeover</a>
       </div>
 
       <div *ngIf="loading" class="status-box">Loading your saved designs...</div>
@@ -24,7 +24,7 @@ import { environment } from '../../../environments/environment';
       <div *ngIf="!loading && projects.length === 0 && !errorMessage" class="empty-state">
         <h3>No saved designs yet</h3>
         <p>Upload a room photo and apply your first paint palette to see it here.</p>
-        <a routerLink="/visualizer" class="btn-primary">Start Visualizing</a>
+        <a routerLink="/upload" class="btn-primary">Start Visualizing</a>
       </div>
 
       <div class="designs-grid" *ngIf="!loading && projects.length > 0">
@@ -73,7 +73,7 @@ import { environment } from '../../../environments/environment';
     .saved-designs-container { max-width: 1200px; margin: 2rem auto; padding: 0 1.5rem; }
     .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
     .subtitle { color: #64748b; margin-top: 0.25rem; }
-    .btn-primary { background: #1e293b; color: #fff; padding: 0.65rem 1.25rem; border-radius: 8px; text-decoration: none; font-weight: 500; }
+    .btn-primary { background: #1e293b; color: #fff; padding: 0.65rem 1.25rem; border-radius: 8px; text-decoration: none; font-weight: 500; display: inline-block; }
     .designs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.5rem; }
     .design-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
     .card-preview { position: relative; height: 200px; background: #f1f5f9; }
@@ -87,6 +87,7 @@ import { environment } from '../../../environments/environment';
     .btn-edit { flex: 1; background: #2563eb; color: #fff; border: none; padding: 0.55rem; border-radius: 6px; cursor: pointer; font-weight: 500; }
     .btn-delete { background: #fee2e2; color: #b91c1c; border: none; padding: 0.55rem 0.9rem; border-radius: 6px; cursor: pointer; font-weight: 500; }
     .status-box, .empty-state { text-align: center; padding: 3rem 1rem; color: #64748b; }
+    .empty-state .btn-primary { margin-top: 1rem; }
     .error-box { background: #fef2f2; color: #b91c1c; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; }
   `]
 })
@@ -125,16 +126,19 @@ export class SavedDesignsComponent implements OnInit {
     });
   }
 
+  editDesign(project: RoomProject): void {
+    this.router.navigate(['/upload'], {
+      queryParams: { editId: project._id },
+      state: { editProject: project }
+    });
+  }
+
   resolveImageUrl(url: string): string {
     if (!url) return '';
     if (url.startsWith('http') || url.startsWith('data:')) {
       return url;
     }
     return `${environment.apiUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-  }
-
-  editDesign(project: RoomProject): void {
-    this.router.navigate(['/visualizer'], { state: { editProject: project } });
   }
 
   deleteDesign(id?: string): void {
