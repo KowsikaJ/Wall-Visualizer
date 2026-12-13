@@ -1,69 +1,66 @@
 import { Component, Inject, OnInit, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Router, RouterModule } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
 import { ProjectService, RoomProject } from '../../core/services/project.service';
-import { AuthService } from '../../core/services/auth.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-saved-designs',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterLink],
   template: `
-    <div style="max-width:1100px;margin:2.5rem auto;padding:0 1.5rem;font-family:sans-serif">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.75rem">
+    <div class="saved-designs-container">
+      <div class="header-row">
         <div>
-          <h2 style="margin:0;color:#0f172a">Saved Room Designs</h2>
-          <p style="margin:0.25rem 0 0;color:#64748b;font-size:0.9rem">
-            Re-open any saved makeover to tweak colors, finishes, or dual-tone splits
-          </p>
+          <h1>Saved Room Makeovers</h1>
+          <p class="subtitle">Reopen any saved project in the studio to adjust colors, finishes, or wall masks.</p>
         </div>
-        <a routerLink="/upload"
-           style="padding:0.65rem 1.1rem;background:#0f172a;color:#fff;border-radius:8px;text-decoration:none;font-weight:600;font-size:0.88rem">
-          + New Room Photo
-        </a>
+        <a routerLink="/visualizer" class="btn-primary">+ New Room Makeover</a>
       </div>
 
-      <p *ngIf="loading" style="color:#64748b">Loading your saved designs...</p>
-      <p *ngIf="errorMessage" style="color:#dc2626;background:#fef2f2;padding:0.85rem 1rem;border-radius:8px;border:1px solid #fecaca">
-        {{ errorMessage }}
-      </p>
+      <div *ngIf="loading" class="status-box">Loading your saved designs...</div>
+      <div *ngIf="errorMessage" class="error-box">{{ errorMessage }}</div>
 
-      <div *ngIf="!loading && !errorMessage && projects.length === 0"
-           style="text-align:center;padding:3rem;border:2px dashed #cbd5e1;border-radius:14px;background:#fff">
-        <p style="color:#475569;margin-bottom:1rem">You haven't saved any room designs yet.</p>
-        <a routerLink="/upload" style="color:#0284c7;font-weight:600;text-decoration:none">
-          Upload a room photo to start &rarr;
-        </a>
+      <div *ngIf="!loading && projects.length === 0 && !errorMessage" class="empty-state">
+        <h3>No saved designs yet</h3>
+        <p>Upload a room photo and apply your first paint palette to see it here.</p>
+        <a routerLink="/visualizer" class="btn-primary">Start Visualizing</a>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.5rem">
-        <div *ngFor="let project of projects"
-             style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;box-shadow:0 4px 14px rgba(15,23,42,0.05)">
-          <img [src]="resolveImageUrl(project.previewImageUrl || project.originalImageUrl)"
-               [alt]="project.projectName"
-               style="width:100%;height:190px;object-fit:cover;display:block;background:#f1f5f9" />
+      <div class="designs-grid" *ngIf="!loading && projects.length > 0">
+        <div class="design-card" *ngFor="let project of projects">
+          <div class="card-preview">
+            <img
+              [src]="resolveImageUrl(project.previewImageUrl || project.originalImageUrl)"
+              [alt]="project.projectName"
+            />
+            <span class="finish-badge">{{ project.wall.finish || 'Matte' }}</span>
+          </div>
 
-          <div style="padding:1rem">
-            <h3 style="margin:0 0 0.4rem;font-size:1.05rem;color:#0f172a">{{ project.projectName }}</h3>
+          <div class="card-body">
+            <h3>{{ project.projectName }}</h3>
+            <div class="swatch-row">
+              <span
+                class="color-dot"
+                [style.backgroundColor]="project.wall.hexApplied || '#638068'"
+              ></span>
+              <span>{{ project.wall.hexApplied | uppercase }}</span>
 
-            <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.9rem;font-size:0.82rem;color:#475569">
-              <span [style.backgroundColor]="project.wall?.hexApplied || '#638068'"
-                    style="width:16px;height:16px;border-radius:4px;border:1px solid #cbd5e1;display:inline-block"></span>
-              <span>{{ project.wall?.hexApplied | uppercase }}</span>
-              <span>&bull;</span>
-              <span>{{ project.wall?.finish || 'Matte' }}</span>
+              <ng-container *ngIf="project.wall.dualToneEnabled && project.wall.secondaryHex">
+                <span class="divider">+</span>
+                <span
+                  class="color-dot"
+                  [style.backgroundColor]="project.wall.secondaryHex"
+                ></span>
+                <span>{{ project.wall.secondaryHex | uppercase }}</span>
+              </ng-container>
             </div>
 
-            <div style="display:flex;gap:0.5rem">
-              <button type="button"
-                      (click)="editDesign(project)"
-                      style="flex:1;padding:0.55rem;background:#0f172a;color:#fff;border:none;border-radius:7px;font-weight:600;font-size:0.84rem;cursor:pointer">
+            <div class="card-actions">
+              <button type="button" class="btn-edit" (click)="editDesign(project)">
                 Edit Design
               </button>
-              <button type="button"
-                      (click)="deleteDesign(project._id)"
-                      style="padding:0.55rem 0.85rem;background:#fee2e2;color:#b91c1c;border:none;border-radius:7px;font-weight:600;font-size:0.84rem;cursor:pointer">
+              <button type="button" class="btn-delete" (click)="deleteDesign(project._id)">
                 Delete
               </button>
             </div>
@@ -71,7 +68,27 @@ import { AuthService } from '../../core/services/auth.service';
         </div>
       </div>
     </div>
-  `
+  `,
+  styles: [`
+    .saved-designs-container { max-width: 1200px; margin: 2rem auto; padding: 0 1.5rem; }
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+    .subtitle { color: #64748b; margin-top: 0.25rem; }
+    .btn-primary { background: #1e293b; color: #fff; padding: 0.65rem 1.25rem; border-radius: 8px; text-decoration: none; font-weight: 500; }
+    .designs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.5rem; }
+    .design-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .card-preview { position: relative; height: 200px; background: #f1f5f9; }
+    .card-preview img { width: 100%; height: 100%; object-fit: cover; }
+    .finish-badge { position: absolute; top: 10px; right: 10px; background: rgba(15,23,42,0.8); color: #fff; font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 999px; }
+    .card-body { padding: 1.1rem; }
+    .card-body h3 { margin: 0 0 0.6rem; font-size: 1.05rem; color: #0f172a; }
+    .swatch-row { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: #475569; margin-bottom: 1rem; }
+    .color-dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.15); display: inline-block; }
+    .card-actions { display: flex; gap: 0.6rem; }
+    .btn-edit { flex: 1; background: #2563eb; color: #fff; border: none; padding: 0.55rem; border-radius: 6px; cursor: pointer; font-weight: 500; }
+    .btn-delete { background: #fee2e2; color: #b91c1c; border: none; padding: 0.55rem 0.9rem; border-radius: 6px; cursor: pointer; font-weight: 500; }
+    .status-box, .empty-state { text-align: center; padding: 3rem 1rem; color: #64748b; }
+    .error-box { background: #fef2f2; color: #b91c1c; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; }
+  `]
 })
 export class SavedDesignsComponent implements OnInit {
   projects: RoomProject[] = [];
@@ -81,7 +98,6 @@ export class SavedDesignsComponent implements OnInit {
 
   constructor(
     private projectService: ProjectService,
-    private authService: AuthService,
     private router: Router,
     @Inject(PLATFORM_ID) platformId: Object
   ) {
@@ -97,46 +113,38 @@ export class SavedDesignsComponent implements OnInit {
 
   loadProjects(): void {
     this.loading = true;
-    this.errorMessage = '';
     this.projectService.getMyProjects().subscribe({
-      next: (data: RoomProject[]) => {
+      next: (data) => {
         this.projects = data;
         this.loading = false;
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err) => {
+        this.errorMessage = err.error?.message || 'Failed to load saved designs.';
         this.loading = false;
-        if (err.status === 401) {
-          this.authService.logout();
-          this.router.navigate(['/login']);
-          return;
-        }
-        this.errorMessage = err.error?.message || 'Could not load saved designs. Please check that the backend is running.';
       }
     });
   }
 
-  resolveImageUrl(url?: string): string {
+  resolveImageUrl(url: string): string {
     if (!url) return '';
-    return url.startsWith('http') || url.startsWith('data:')
-      ? url
-      : `http://localhost:5000${url}`;
+    if (url.startsWith('http') || url.startsWith('data:')) {
+      return url;
+    }
+    return `${environment.apiUrl}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
   editDesign(project: RoomProject): void {
-    this.router.navigate(['/upload'], {
-      queryParams: { editId: project._id },
-      state: { editProject: project }
-    });
+    this.router.navigate(['/visualizer'], { state: { editProject: project } });
   }
 
   deleteDesign(id?: string): void {
-    if (!id || !confirm('Delete this saved design?')) return;
+    if (!id) return;
     this.projectService.deleteProject(id).subscribe({
       next: () => {
         this.projects = this.projects.filter((p) => p._id !== id);
       },
-      error: (err: HttpErrorResponse) => {
-        alert(err.error?.message || 'Failed to delete design');
+      error: (err) => {
+        this.errorMessage = err.error?.message || 'Could not delete design.';
       }
     });
   }
