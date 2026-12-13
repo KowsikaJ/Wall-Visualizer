@@ -1,9 +1,10 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, Inject, OnInit, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProjectService, RoomProject } from '../../core/services/project.service';
 import { VisualizerComponent } from '../visualizer/visualizer.component';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-upload',
@@ -33,12 +34,23 @@ export class UploadComponent implements OnInit {
   uploading = false;
   loadingProject = false;
   projectToEdit: RoomProject | null = null;
+  private isBrowser: boolean;
 
-  constructor(private projectService: ProjectService, private route: ActivatedRoute) {}
+  constructor(
+    private projectService: ProjectService,
+    private route: ActivatedRoute,
+    @Inject(PLATFORM_ID) platformId: Object
+  ) {
+    this.isBrowser = isPlatformBrowser(platformId);
+  }
 
   ngOnInit(): void {
+    if (!this.isBrowser) {
+      return;
+    }
+
     const editId = this.route.snapshot.queryParamMap.get('editId');
-    const stateProject = history.state?.editProject as RoomProject | undefined;
+    const stateProject = window.history?.state?.editProject as RoomProject | undefined;
 
     if (editId) {
       this.loadingProject = true;
@@ -63,7 +75,7 @@ export class UploadComponent implements OnInit {
     this.uploadedImageUrl =
       raw.startsWith('http') || raw.startsWith('data:')
         ? raw
-        : `http://localhost:5000${raw}`;
+        : `${environment.apiUrl}${raw}`;
   }
 
   onFileSelected(event: Event): void {
@@ -76,7 +88,9 @@ export class UploadComponent implements OnInit {
 
     this.projectService.uploadRoomImage(file).subscribe({
       next: (res: { imageUrl: string }) => {
-        this.uploadedImageUrl = `http://localhost:5000${res.imageUrl}`;
+        this.uploadedImageUrl = res.imageUrl.startsWith('http')
+          ? res.imageUrl
+          : `${environment.apiUrl}${res.imageUrl}`;
         this.uploading = false;
       },
       error: (err: HttpErrorResponse) => {

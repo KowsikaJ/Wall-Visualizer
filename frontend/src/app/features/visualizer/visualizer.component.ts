@@ -1,5 +1,5 @@
-import { Component, ElementRef, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ElementRef, Inject, Input, OnChanges, OnInit, PLATFORM_ID, SimpleChanges, ViewChild } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Point, ProjectService, RoomProject } from '../../core/services/project.service';
@@ -33,8 +33,9 @@ export class VisualizerComponent implements OnInit, OnChanges {
   @Input() roomImageSrc = '';
   @Input() existingProject: RoomProject | null = null;
 
+  private isBrowser: boolean;
   private ctx!: CanvasRenderingContext2D;
-  private baseImage = new Image();
+  private baseImage!: HTMLImageElement;
   private originalImageData!: ImageData;
   imageLoaded = false;
 
@@ -147,9 +148,20 @@ export class VisualizerComponent implements OnInit, OnChanges {
     );
   }
 
-  constructor(private projectService: ProjectService) {}
+  constructor(
+    private projectService: ProjectService,
+    @Inject(PLATFORM_ID) platformId: Object
+  ) {
+    this.isBrowser = isPlatformBrowser(platformId);
+    if (this.isBrowser) {
+      this.baseImage = new Image();
+    }
+  }
 
   ngOnInit(): void {
+    if (!this.isBrowser) {
+      return;
+    }
     this.ctx = this.canvasRef.nativeElement.getContext('2d', { willReadFrequently: true })!;
     if (this.existingProject) {
       this.hydrateFromExistingProject(this.existingProject);
@@ -160,6 +172,9 @@ export class VisualizerComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (!this.isBrowser) {
+      return;
+    }
     if (changes['existingProject'] && this.existingProject) {
       this.hydrateFromExistingProject(this.existingProject);
       if (this.imageLoaded && this.wallConfig.maskData) {
@@ -201,6 +216,7 @@ export class VisualizerComponent implements OnInit, OnChanges {
   }
 
   loadImage(src: string): void {
+    if (!this.isBrowser) return;
     this.baseImage = new Image();
     this.baseImage.crossOrigin = 'anonymous';
     this.baseImage.onload = () => this.initCanvasSize();
@@ -526,7 +542,7 @@ export class VisualizerComponent implements OnInit, OnChanges {
   }
 
   renderCanvas(): void {
-    if (!this.imageLoaded || !this.originalImageData) return;
+    if (!this.isBrowser || !this.imageLoaded || !this.originalImageData) return;
 
     const canvas = this.canvasRef.nativeElement;
     const { width, height } = canvas;
